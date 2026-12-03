@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OneSignal API Lab</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --text: #1c1e21; --muted: #6b7280; --line: #e3e5e8;
+    --accent: #e54b4d; --accent-soft: #fdecec; --code: #f3f4f6;
+    --get: #1f7a4d; --post: #2457c5; --put: #8a5a00; --patch: #7b3fb8; --delete: #c0302f;
+    --ok: #1f7a4d; --warn: #8a5a00; --err: #c0302f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171a; --panel: #1d2024; --text: #e6e7e9; --muted: #9aa0a8; --line: #2e3237;
+      --accent-soft: #3a2224; --code: #24282d;
+      --get: #4cc38a; --post: #6d9bff; --put: #e0b44d; --patch: #c19bf0; --delete: #ff7b7a;
+      --ok: #4cc38a; --warn: #e0b44d; --err: #ff7b7a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  code, pre, textarea, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header { flex-wrap: wrap; row-gap: 8px; } header label, header h1 { white-space: nowrap; }
+  header #appInput { width: 310px; max-width: 100%; } header #appKeyInput { width: 200px; max-width: 100%; }
+  .layout { height: auto; min-height: calc(100vh - 49px); } aside { position: sticky; top: 0; height: 100vh; }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  header .spacer { flex: 1; }
+  header select { min-width: 140px; }
+  .layout { display: grid; grid-template-columns: 300px 1fr; height: calc(100vh - 49px); }
+  aside { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  aside .search { padding: 10px; border-bottom: 1px solid var(--line); }
+  aside .list { overflow: auto; flex: 1; padding-bottom: 20px; }
+  .group { padding: 12px 12px 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .ep { display: flex; gap: 8px; align-items: baseline; padding: 5px 12px; cursor: pointer; border-left: 3px solid transparent; }
+  .ep:hover { background: var(--code); }
+  .ep.active { background: var(--accent-soft); border-left-color: var(--accent); }
+  .ep .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m { font: 600 10.5px ui-monospace, Menlo, monospace; min-width: 44px; display: inline-block; }
+  .m.GET { color: var(--get); } .m.POST { color: var(--post); } .m.PUT { color: var(--put); }
+  .m.PATCH { color: var(--patch); } .m.DELETE { color: var(--delete); }
+  main { overflow: auto; padding: 18px 22px 60px; min-width: 0; }
+  input, select, textarea { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; }
+  textarea { resize: vertical; min-height: 220px; tab-size: 2; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.small { padding: 3px 8px; font-size: 12px; }
+  h2 { font-size: 18px; margin: 0 0 4px; }
+  h3 { font-size: 13px; margin: 22px 0 8px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .desc { color: var(--muted); max-width: 900px; }
+  .urlbar { display: flex; gap: 8px; align-items: center; margin-top: 14px; padding: 8px 10px; background: var(--code); border-radius: 8px; overflow: auto; }
+  .urlbar .mono { white-space: nowrap; }
+  table.params { border-collapse: collapse; width: 100%; max-width: 1000px; }
+  table.params td { padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.params td:first-child { width: 220px; }
+  .pname { font-weight: 600; } .req { color: var(--accent); }
+  .hint { color: var(--muted); font-size: 12px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .warn { background: var(--accent-soft); border: 1px solid var(--accent); color: var(--text); padding: 8px 12px; border-radius: 8px; margin-top: 12px; max-width: 900px; }
+  .status { font-weight: 700; }
+  .status.s2 { color: var(--ok); } .status.s4 { color: var(--warn); } .status.s5, .status.s0 { color: var(--err); }
+  pre { background: var(--code); padding: 12px; border-radius: 8px; overflow: auto; max-height: 60vh; margin: 8px 0 0; white-space: pre-wrap; word-break: break-word; }
+  details summary { cursor: pointer; color: var(--muted); margin-top: 8px; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; max-width: 900px; }
+  label.f span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); width: min(720px, 92vw); padding: 20px; }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  .hist { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); cursor: pointer; align-items: baseline; }
+  .hist:hover { background: var(--code); }
+  .empty { color: var(--muted); padding: 40px 0; }
+  body.web .localOnly, body.local .webOnly { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>OneSignal API Lab</h1>
+  <span class="hint" id="specInfo"></span>
+  <span class="spacer"></span>
+  <label class="hint" for="appInput">App ID</label>
+  <input id="appInput" list="appList" class="mono" placeholder="Paste any app ID" autocomplete="off" spellcheck="false">
+  <datalist id="appList"></datalist>
+  <label class="hint" for="appKeyInput">App API key</label>
+  <input id="appKeyInput" class="mono" type="password" placeholder="Paste this app's key" autocomplete="off">
+  <button id="saveAppKey">Save key</button>
+  <span class="hint" id="keyStatus" style="min-width:90px"></span>
+  <button id="historyBtn">History</button>
+  <button id="settingsBtn">Keys &amp; settings</button>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="search"><input id="search" placeholder="Filter endpoints… (e.g. users, POST, journeys)" autocomplete="off"></div>
+    <div class="list" id="list"></div>
+  </aside>
+  <main id="main"><div class="empty">Paste an <b>App ID</b> and its <b>App API key</b> in the bar at the top, click <b>Save key</b>, then pick an endpoint on the left.<br>Org-level endpoints (View apps, Create an app, Audit logs) use the Organization API key under <b>Keys &amp; settings</b>.</div></main>
+</div>
+
+<dialog id="settings">
+  <h2>Keys &amp; settings</h2>
+  <p class="hint"><span class="localOnly">Saved to <code>config.json</code> next to the server, on this computer only.</span><span class="webOnly">Saved in this browser only (localStorage). Nothing is stored in the site or the repo.</span> App API keys are set per app in the top bar; they're listed here too.</p>
+  <div class="grid2">
+    <label class="f"><span>Organization ID</span><input id="sOrgId" class="mono" autocomplete="off"></label>
+    <label class="f"><span>Organization API key</span><input id="sOrgKey" class="mono" type="password" autocomplete="off"></label>
+    <label class="f"><span>Base URL</span><input id="sBase" class="mono"></label>
+    <label class="f localOnly"><span>Docs repo openapi.json (for "Sync spec")</span><input id="sDocs" class="mono"></label>
+    <label class="f webOnly" style="grid-column:1/-1"><span>Proxy URL (your Cloudflare Worker, e.g. https://onesignal-api-lab-proxy.you.workers.dev)</span><input id="sProxy" class="mono" autocomplete="off" placeholder="Leave empty to call the API directly (some endpoints will be blocked)"></label>
+  </div>
+  <h3>Saved apps</h3>
+  <div class="row" style="margin-bottom:6px"><button class="small" id="loadOrgApps" title="Uses the Organization API key to list every app in the org">Load app names from org</button></div>
+  <table class="params" id="appsTable"></table>
+  <div class="row" style="margin-top:16px">
+    <button class="primary" id="saveSettings">Save</button>
+    <button id="closeSettings">Close</button>
+    <span class="spacer" style="flex:1"></span>
+    <button id="syncSpec" class="localOnly" title="Copy the latest openapi.json from your local docs repo">Sync spec from docs repo</button>
+  </div>
+  <div class="hint" id="settingsMsg" style="margin-top:8px"></div>
+</dialog>
+
+<dialog id="history">
+  <div class="row"><h2 style="flex:1">History</h2><button class="small" id="clearHist">Clear</button><button class="small" id="closeHist">Close</button></div>
+  <p class="hint">Last 100 requests, stored in this browser. Click one to load it again.</p>
+  <div id="histList"></div>
+</dialog>
+
+<script>
+const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
+let spec, ops = [], config, current = null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---------- spec helpers ----------
+function resolve(obj, seen = new Set()) {
+  if (!obj || typeof obj !== 'object') return obj;
+  if (obj.$ref) {
+    if (seen.has(obj.$ref)) return {};
+    const target = obj.$ref.replace(/^#\//, '').split('/').reduce((o, k) => o?.[k], spec);
+    return resolve(target, new Set([...seen, obj.$ref]));
+  }
+  return obj;
+}
+
+function example(schema, depth = 0, includeAll = false) {
+  schema = resolve(schema);
+  if (!schema || depth > 6) return null;
+  if (schema.example !== undefined) return schema.example;
+  if (schema.examples?.length) return schema.examples[0];
+  if (schema.default !== undefined) return schema.default;
+  if (schema.allOf) return Object.assign({}, ...schema.allOf.map((s) => example(s, depth + 1, includeAll) || {}));
+  if (schema.oneOf || schema.anyOf) return example((schema.oneOf || schema.anyOf)[0], depth + 1, includeAll);
+  if (schema.enum) return schema.enum[0];
+  const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
+  if (type === 'object' || schema.properties) {
+    const out = {};
+    const req = new Set(schema.required || []);
+    for (const [k, v] of Object.entries(schema.properties || {})) {
+      const rv = resolve(v);
+      const has = rv && (rv.default !== undefined || rv.example !== undefined);
+      if (req.has(k) || has || includeAll) out[k] = example(rv, depth + 1);
+    }
+    return out;
+  }
+  if (type === 'array') return req0(schema.items, depth);
+  if (type === 'integer' || type === 'number') return 0;
+  if (type === 'boolean') return false;
+  return '';
+}
+function req0(items, depth) { const e = example(items, depth + 1); return e === null || e === '' ? [] : [e]; }
+
+function groupFor(path) {
+  const p = path.split('?')[0];
+  const rules = [
+    [/\/inbox/, 'Inbox'], [/\/live_activities|\/activities\/activity/, 'Live Activities'], [/\/journeys/, 'Journeys'],
+    [/\/email_analytics/, 'Email analytics'], [/\/auth\/tokens/, 'App API keys'],
+    [/\/identity/, 'Users & aliases'], [/\/subscriptions/, 'Subscriptions'], [/\/users/, 'Users & aliases'],
+    [/\/segments/, 'Segments'], [/\/templates/, 'Templates'], [/\/outcomes/, 'Outcomes'],
+    [/\/custom_events/, 'Custom events'], [/^\/notifications|\/notifications/, 'Messages'],
+    [/csv_export/, 'Exports'], [/audit_logs/, 'Organization'], [/^\/apps/, 'Apps'],
+  ];
+  for (const [re, name] of rules) if (re.test(p)) return name;
+  return 'Other';
+}
+
+function buildOps() {
+  ops = [];
+  for (const [path, item] of Object.entries(spec.paths)) {
+    for (const m of METHODS) {
+      const op = item[m];
+      if (!op) continue;
+      const params = [...(item.parameters || []), ...(op.parameters || [])].map((p) => resolve(p));
+      // Some paths carry their query string in the template; add any missing query params from it.
+      const qs = path.split('?')[1];
+      if (qs) for (const pair of qs.split('&')) {
+        const name = pair.split('=')[0];
+        if (name === 'c' && path.startsWith('/notifications?c=')) continue; // docs-only label for push/email/sms pages
+        if (!params.some((p) => p.in === 'query' && p.name === name)) params.push({ name, in: 'query', schema: { type: 'string' } });
+      }
+      const id = `${m.toUpperCase()} ${path}`;
+      ops.push({ id, method: m.toUpperCase(), path, base: path.split('?')[0], op, params, group: groupFor(path) });
+    }
+  }
+}
+
+// ---------- profile / keys ----------
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const appLabel = () => { const a = config.apps[config.activeAppId]; return a?.name ? `${a.name} (${config.activeAppId})` : (config.activeAppId || 'no app'); };
+const prof = () => ({
+  appId: config.activeAppId || '',
+  appApiKey: config.apps[config.activeAppId]?.appApiKey || '',
+  orgApiKey: config.orgApiKey || '',
+  organizationId: config.organizationId || '',
+});
+function normalizeConfig(c) {
+  c.apps ||= {};
+  if (c.profiles) { // migrate the old one-profile-per-app format
+    for (const p of Object.values(c.profiles)) {
+      if (p.appId) c.apps[p.appId] = { name: c.apps[p.appId]?.name || '', appApiKey: p.appApiKey || '' };
+      c.orgApiKey ||= p.orgApiKey; c.organizationId ||= p.organizationId;
+      if (!c.activeAppId && p.appId) c.activeAppId = p.appId;
+    }
+    delete c.profiles; delete c.active;
+  }
+  c.activeAppId ||= Object.keys(c.apps)[0] || '';
+  return c;
+}
+function authFor(o) {
+  const h = o.params.find((p) => p.in === 'header' && p.name.toLowerCase() === 'authorization');
+  if (!h) return 'none';
+  return /ORGANIZATION/i.test(h.schema?.default || h.description || '') ? 'org' : 'app';
+}
+function defaultParamValue(p) {
+  const n = p.name;
+  if (n === 'app_id') return prof().appId || '';
+  if (n === 'organization_id') return prof().organizationId || '';
+  const d = resolve(p.schema)?.default;
+  return d !== undefined && !/^YOUR_/.test(String(d)) ? String(d) : '';
+}
+function fillPlaceholders(text) {
+  const p = prof();
+  return text.replace(/YOUR_APP_ID/g, p.appId || 'YOUR_APP_ID');
+}
+
+// ---------- sidebar ----------
+function renderList() {
+  const q = $('search').value.trim().toLowerCase();
+  const groups = {};
+  for (const o of ops) {
+    const hay = `${o.method} ${o.path} ${o.op.summary || ''} ${o.group}`.toLowerCase();
+    if (q && !q.split(/\s+/).every((t) => hay.includes(t))) continue;
+    (groups[o.group] ||= []).push(o);
+  }
+  $('list').innerHTML = Object.keys(groups).sort().map((g) =>
+    `<div class="group">${esc(g)}</div>` + groups[g].map((o) =>
+      `<div class="ep ${current?.id === o.id ? 'active' : ''}" data-id="${esc(o.id)}" title="${esc(o.path)}">
+        <span class="m ${o.method}">${o.method}</span><span class="name">${esc(o.op.summary || o.base)}</span></div>`).join('')
+  ).join('') || '<div class="empty" style="padding:20px">No matches</div>';
+}
+$('list').addEventListener('click', (e) => {
+  const el = e.target.closest('.ep');
+  if (el) select(ops.find((o) => o.id === el.dataset.id));
+});
+$('search').addEventListener('input', renderList);
+
+// ---------- request view ----------
+function isRisky(o) {
+  if (o.method === 'DELETE') return 'This DELETE permanently removes data in the selected app.';
+  if (o.method === 'POST' && (/^\/notifications\?c=/.test(o.path) || /\/live_activities\/|\/inbox$/.test(o.base)))
+    return 'This sends a real message to real subscribers in the selected app.';
+  if (/rotate/.test(o.base)) return 'Rotating a token invalidates the old one.';
+  return '';
+}
+
+function select(o, restore) {
+  current = o;
+  renderList();
+  const op = o.op;
+  const auth = authFor(o);
+  const visible = o.params.filter((p) => !(p.in === 'header' && /^(authorization|content-type)$/i.test(p.name)));
+  const content = op.requestBody?.content || {};
+  const ct = Object.keys(content)[0];
+  let bodyText = '';
+  if (ct) {
+    const c = content[ct];
+    let ex = c.example ?? (c.examples && resolve(Object.values(c.examples)[0])?.value);
+    if (ex === undefined) ex = example(c.schema);
+    bodyText = fillPlaceholders(JSON.stringify(ex ?? {}, null, 2));
+  }
+  const schemaProps = ct ? Object.keys(resolve(content[ct].schema)?.properties || {}) : [];
+  const risk = isRisky(o);
+
+  $('main').innerHTML = `
+    <h2><span class="m ${o.method}" style="font-size:14px">${o.method}</span> ${esc(op.summary || o.base)}</h2>
+    <div class="desc">${esc(op.description || '').replace(/\n/g, '<br>')}</div>
+    ${risk ? `<div class="warn">⚠️ ${esc(risk)} You'll be asked to confirm before it sends.</div>` : ''}
+    <div class="urlbar"><span class="m ${o.method}">${o.method}</span><span class="mono" id="urlPreview"></span></div>
+
+    <h3>Auth</h3>
+    <div class="row">
+      <select id="authSel" style="width:auto">
+        <option value="app">App API key</option><option value="org">Organization API key</option><option value="none">No auth</option>
+      </select>
+      <span class="hint">Spec expects: <b>${auth === 'org' ? 'Organization API key' : auth === 'app' ? 'App API key' : 'none'}</b>. Sent as <code>Authorization: Key …</code></span>
+    </div>
+
+    ${visible.length ? `<h3>Parameters</h3><table class="params">${visible.map((p, i) => `
+      <tr><td><div class="pname">${esc(p.name)}${p.required ? ' <span class="req">*</span>' : ''}</div>
+        <div class="hint">${esc(p.in)}${resolve(p.schema)?.type ? ' · ' + esc(resolve(p.schema).type) : ''}</div></td>
+      <td>${resolve(p.schema)?.enum ? `<select data-p="${i}"><option value=""></option>${resolve(p.schema).enum.map((v) => `<option>${esc(v)}</option>`).join('')}</select>`
+        : `<input data-p="${i}" class="mono" value="${esc(defaultParamValue(p))}" autocomplete="off">`}
+        <div class="hint">${esc((p.description || '').slice(0, 240))}</div></td></tr>`).join('')}</table>` : ''}
+
+    ${ct ? `<h3>Body <span class="hint" style="text-transform:none;letter-spacing:0">(${esc(ct)})</span></h3>
+      <div class="row" style="margin-bottom:6px">
+        <button class="small" id="bodyReq">Required fields</button>
+        <button class="small" id="bodyAll">All fields</button>
+        <button class="small" id="bodyFmt">Format JSON</button>
+        <span class="hint" id="bodyErr"></span>
+      </div>
+      <textarea id="body" spellcheck="false">${esc(bodyText)}</textarea>
+      ${schemaProps.length ? `<details><summary>Body fields reference (${schemaProps.length})</summary><table class="params">${schemaProps.map((k) => {
+        const s = resolve(resolve(content[ct].schema).properties[k]);
+        return `<tr><td class="mono">${esc(k)}${(resolve(content[ct].schema).required || []).includes(k) ? ' <span class="req">*</span>' : ''}<div class="hint">${esc(s?.type || '')}</div></td><td class="hint">${esc((s?.description || '').slice(0, 400))}</td></tr>`;
+      }).join('')}</table></details>` : ''}` : ''}
+
+    <div class="row" style="margin-top:18px">
+      <button class="primary" id="sendBtn">Send request</button>
+      <button id="curlBtn">Copy as cURL</button>
+      <span class="hint" id="sendMsg"></span>
+    </div>
+    <div id="resp"></div>`;
+
+  $('authSel').value = restore?.auth || auth;
+  if (restore) {
+    document.querySelectorAll('[data-p]').forEach((el) => { if (restore.params[el.dataset.p] !== undefined) el.value = restore.params[el.dataset.p]; });
+    if ($('body') && restore.body !== undefined) $('body').value = restore.body;
+  }
+  document.querySelectorAll('[data-p]').forEach((el) => el.addEventListener('input', updateUrl));
+  if (ct) {
+    const setBody = (all) => { $('body').value = fillPlaceholders(JSON.stringify(example(content[ct].schema, 0, all) ?? {}, null, 2)); };
+    $('bodyReq').onclick = () => setBody(false);
+    $('bodyAll').onclick = () => setBody(true);
+    $('bodyFmt').onclick = () => { try { $('body').value = JSON.stringify(JSON.parse($('body').value), null, 2); $('bodyErr').textContent = ''; } catch (e) { $('bodyErr').textContent = 'Invalid JSON: ' + e.message; } };
+    $('body').addEventListener('keydown', (e) => { if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '  '); } });
+  }
+  $('sendBtn').onclick = sendRequest;
+  $('curlBtn').onclick = () => { navigator.clipboard.writeText(toCurl(buildRequest(), false)); $('sendMsg').textContent = 'cURL copied (includes your key).'; };
+  updateUrl();
+  history.replaceState(null, '', '#' + encodeURIComponent(o.id));
+}
+
+function buildRequest() {
+  const o = current;
+  const visible = o.params.filter((p) => !(p.in === 'header' && /^(authorization|content-type)$/i.test(p.name)));
+  const vals = {};
+  document.querySelectorAll('[data-p]').forEach((el) => (vals[el.dataset.p] = el.value));
+  let path = o.base;
+  const query = new URLSearchParams();
+  const headers = {};
+  visible.forEach((p, i) => {
+    const v = (vals[i] ?? '').trim();
+    if (p.in === 'path') path = path.replace(`{${p.name}}`, v ? encodeURIComponent(v) : `{${p.name}}`);
+    else if (p.in === 'query' && v !== '') query.append(p.name, v);
+    else if (p.in === 'header' && v !== '') headers[p.name] = v;
+  });
+  const auth = $('authSel').value;
+  const key = auth === 'app' ? prof().appApiKey : auth === 'org' ? prof().orgApiKey : '';
+  if (auth !== 'none') headers['Authorization'] = `Key ${key || ''}`;
+  const body = $('body')?.value ?? '';
+  if (body.trim()) headers['Content-Type'] = 'application/json';
+  if (!headers['Accept']) headers['Accept'] = 'application/json';
+  const qs = query.toString();
+  return { method: o.method, url: config.baseUrl.replace(/\/$/, '') + path + (qs ? '?' + qs : ''), headers, body: body.trim() ? body : '', vals, auth, missingKey: auth !== 'none' && !key };
+}
+
+function updateUrl() { $('urlPreview').textContent = buildRequest().url; }
+
+function toCurl(r, mask = true) {
+  const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+  const parts = [`curl -X ${r.method} ${q(r.url)}`];
+  for (const [k, v] of Object.entries(r.headers)) parts.push(`-H ${q(`${k}: ${mask && k === 'Authorization' ? 'Key ••••' : v}`)}`);
+  if (r.body) parts.push(`-d ${q(r.body)}`);
+  return parts.join(' \\\n  ');
+}
+
+async function sendRequest() {
+  const r = buildRequest();
+  const msg = $('sendMsg');
+  if (/\{[a-z_]+\}/.test(r.url.split('?')[0])) { msg.textContent = 'Fill in the required path parameters first.'; return; }
+  if (r.missingKey) { msg.textContent = r.auth === 'org' ? 'No Organization API key yet. Add it under Keys & settings.' : `No App API key saved for app ${config.activeAppId || '(none)'}. Paste it in the top bar and click Save key.`; return; }
+  if (r.body) { try { JSON.parse(r.body); } catch (e) { msg.textContent = 'Body is not valid JSON: ' + e.message; return; } }
+  const risk = isRisky(current);
+  if (risk && !confirm(`${risk}\n\nApp: ${appLabel()}\n${r.method} ${r.url}\n\nSend it?`)) return;
+  msg.textContent = 'Sending…';
+  $('sendBtn').disabled = true;
+  try {
+    const res = await apiSend(r);
+    showResponse(res);
+    saveHistory(r, res);
+    msg.textContent = '';
+  } catch (e) {
+    msg.textContent = 'Local server error: ' + e.message;
+  } finally { $('sendBtn').disabled = false; }
+}
+
+function showResponse(res) {
+  if (res.error) { $('resp').innerHTML = `<h3>Response</h3><div class="card"><span class="status s0">Request failed</span> <span class="hint">${esc(res.error)}</span></div>`; return; }
+  let pretty = res.body;
+  try { pretty = JSON.stringify(JSON.parse(res.body), null, 2); } catch {}
+  $('resp').innerHTML = `<h3>Response</h3>
+    <div class="row"><span class="status s${String(res.status)[0]}">${res.status} ${esc(res.statusText)}</span>
+      <span class="hint">${res.ms} ms · ${res.body.length.toLocaleString()} bytes</span>
+      <button class="small" id="copyResp">Copy body</button></div>
+    <pre>${esc(pretty || '(empty body)')}</pre>
+    <details><summary>Response headers</summary><pre>${esc(Object.entries(res.headers).map(([k, v]) => `${k}: ${v}`).join('\n'))}</pre></details>
+    <details><summary>Request sent (key hidden)</summary><pre>${esc(toCurl(buildRequest(), true))}</pre></details>`;
+  $('copyResp').onclick = () => navigator.clipboard.writeText(pretty);
+}
+
+// ---------- history ----------
+const HKEY = 'osapilab.history';
+const getHist = () => JSON.parse(localStorage.getItem(HKEY) || '[]');
+function saveHistory(r, res) {
+  const h = getHist();
+  h.unshift({ at: new Date().toISOString(), id: current.id, profile: appLabel(), app: config.activeAppId, url: r.url, status: res.status || 0, params: r.vals, body: r.body, auth: r.auth });
+  localStorage.setItem(HKEY, JSON.stringify(h.slice(0, 100)));
+}
+$('historyBtn').onclick = () => {
+  const h = getHist();
+  $('histList').innerHTML = h.length ? h.map((e, i) => `<div class="hist" data-i="${i}">
+    <span class="status s${String(e.status)[0]}">${e.status || 'ERR'}</span>
+    <span class="m ${e.id.split(' ')[0]}">${e.id.split(' ')[0]}</span>
+    <span class="mono" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.url)}</span>
+    <span class="hint">${esc(e.profile)} · ${new Date(e.at).toLocaleString()}</span></div>`).join('') : '<div class="empty">No requests yet.</div>';
+  $('history').showModal();
+};
+$('histList').onclick = (e) => {
+  const el = e.target.closest('.hist'); if (!el) return;
+  const entry = getHist()[el.dataset.i];
+  const o = ops.find((x) => x.id === entry.id);
+  if (!o) return;
+  $('history').close();
+  if (entry.app && entry.app !== config.activeAppId) { config.activeAppId = entry.app; renderAppBar(); saveConfig(); }
+  select(o, entry);
+};
+$('clearHist').onclick = () => { localStorage.removeItem(HKEY); $('historyBtn').click(); };
+$('closeHist').onclick = () => $('history').close();
+
+// ---------- app switcher ----------
+function renderAppBar() {
+  $('appList').innerHTML = Object.entries(config.apps).map(([id, a]) =>
+    `<option value="${esc(id)}">${esc(a.name || '')}${a.appApiKey ? '' : ' (no key)'}</option>`).join('');
+  $('appInput').value = config.activeAppId || '';
+  $('appKeyInput').value = config.apps[config.activeAppId]?.appApiKey || '';
+  const st = $('keyStatus');
+  if (!config.activeAppId) { st.textContent = ''; }
+  else if (!UUID_RE.test(config.activeAppId)) { st.textContent = 'Not a valid app ID'; st.style.color = 'var(--err)'; }
+  else if (config.apps[config.activeAppId]?.appApiKey) { st.textContent = '✓ key saved'; st.style.color = 'var(--ok)'; }
+  else { st.textContent = 'needs a key'; st.style.color = 'var(--warn)'; }
+}
+async function switchApp(id) {
+  id = id.trim();
+  config.activeAppId = id;
+  if (UUID_RE.test(id)) config.apps[id] ||= { name: '', appApiKey: '' };
+  renderAppBar();
+  await saveConfig();
+  if (current) select(current);
+}
+$('appInput').addEventListener('change', () => switchApp($('appInput').value));
+$('appInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('appInput').blur(); });
+$('saveAppKey').onclick = async () => {
+  const id = $('appInput').value.trim();
+  if (!UUID_RE.test(id)) { $('keyStatus').textContent = 'Paste a valid app ID first'; $('keyStatus').style.color = 'var(--err)'; return; }
+  config.activeAppId = id;
+  config.apps[id] = { name: config.apps[id]?.name || '', appApiKey: $('appKeyInput').value.trim() };
+  await saveConfig(); renderAppBar(); if (current) select(current);
+};
+$('appKeyInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('saveAppKey').click(); });
+
+// ---------- settings ----------
+function renderSettings() {
+  $('sOrgId').value = config.organizationId || ''; $('sOrgKey').value = config.orgApiKey || '';
+  $('sBase').value = config.baseUrl; $('sDocs').value = config.docsSpecPath || ''; $('sProxy').value = config.proxyUrl || '';
+  const ids = Object.keys(config.apps);
+  $('appsTable').innerHTML = ids.length ? `<tr><td class="hint">Name / App ID</td><td class="hint">App API key</td><td></td></tr>` + ids.map((id) => `
+    <tr data-app="${esc(id)}"><td><input class="appName" value="${esc(config.apps[id].name || '')}" placeholder="Name (optional)"><div class="mono hint">${esc(id)}</div></td>
+    <td><input class="appKey mono" type="password" value="${esc(config.apps[id].appApiKey || '')}" placeholder="App API key"></td>
+    <td style="width:60px"><button class="small delApp">Delete</button></td></tr>`).join('')
+    : '<tr><td class="hint">No apps yet. Paste an app ID in the top bar.</td></tr>';
+}
+function readSettingsForm() {
+  config.organizationId = $('sOrgId').value.trim();
+  config.orgApiKey = $('sOrgKey').value.trim();
+  config.baseUrl = $('sBase').value.trim() || 'https://api.onesignal.com';
+  config.docsSpecPath = $('sDocs').value.trim();
+  config.proxyUrl = $('sProxy').value.trim().replace(/\/$/, '');
+  document.querySelectorAll('#appsTable tr[data-app]').forEach((tr) => {
+    const a = config.apps[tr.dataset.app]; if (!a) return;
+    a.name = tr.querySelector('.appName').value.trim(); a.appApiKey = tr.querySelector('.appKey').value.trim();
+  });
+}
+// LOCAL = running under server.js (npm start). Otherwise it's the static site (GitHub Pages).
+let LOCAL = false;
+const CKEY = 'osapilab.config';
+const DEFAULT_CONFIG = { apps: {}, activeAppId: '', orgApiKey: '', organizationId: '', baseUrl: 'https://api.onesignal.com', proxyUrl: '' };
+async function saveConfig() {
+  if (LOCAL) await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(config) });
+  else localStorage.setItem(CKEY, JSON.stringify(config));
+}
+async function loadConfig() {
+  try {
+    const r = await fetch('api/config', { cache: 'no-store' });
+    if (r.ok && (r.headers.get('content-type') || '').includes('json')) { LOCAL = true; return r.json(); }
+  } catch {}
+  LOCAL = false;
+  return { ...DEFAULT_CONFIG, ...JSON.parse(localStorage.getItem(CKEY) || '{}') };
+}
+// Sends a request and returns { status, statusText, headers, body, ms } or { error }.
+async function apiSend(r) {
+  const payload = { method: r.method, url: r.url, headers: r.headers, body: r.body };
+  if (LOCAL) {
+    return fetch('/api/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then((x) => x.json());
+  }
+  if (config.proxyUrl) {
+    try {
+      const x = await fetch(config.proxyUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const j = await x.json().catch(() => ({ error: `Proxy returned HTTP ${x.status}` }));
+      return j;
+    } catch (e) { return { error: `Couldn't reach your proxy at ${config.proxyUrl}: ${e.message}` }; }
+  }
+  const started = Date.now();
+  try {
+    const x = await fetch(r.url, { method: r.method, headers: r.headers, body: ['GET', 'HEAD'].includes(r.method) ? undefined : r.body || undefined });
+    const headers = {}; x.headers.forEach((v, k) => (headers[k] = v));
+    return { status: x.status, statusText: x.statusText, headers, body: await x.text(), ms: Date.now() - started };
+  } catch (e) {
+    return { error: `The browser blocked this call (OneSignal doesn't allow this endpoint to be called from a web page). Add your proxy URL under Keys & settings, or use Copy as cURL.`, ms: Date.now() - started };
+  }
+}
+$('settingsBtn').onclick = () => { renderSettings(); $('settingsMsg').textContent = ''; $('settings').showModal(); };
+$('closeSettings').onclick = () => $('settings').close();
+$('saveSettings').onclick = async () => { readSettingsForm(); await saveConfig(); renderSettings(); renderAppBar(); $('settingsMsg').textContent = 'Saved.'; if (current) select(current); };
+$('appsTable').onclick = (e) => {
+  if (!e.target.classList.contains('delApp')) return;
+  const id = e.target.closest('tr').dataset.app;
+  if (!confirm(`Remove app ${id} and its saved key from this tool?`)) return;
+  readSettingsForm(); delete config.apps[id];
+  if (config.activeAppId === id) config.activeAppId = Object.keys(config.apps)[0] || '';
+  renderSettings();
+};
+$('loadOrgApps').onclick = async () => {
+  readSettingsForm();
+  if (!config.orgApiKey) { $('settingsMsg').textContent = 'Add the Organization API key first.'; return; }
+  $('settingsMsg').textContent = 'Loading apps…';
+  const res = await apiSend({ method: 'GET', url: config.baseUrl.replace(/\/$/, '') + '/apps', headers: { Authorization: `Key ${config.orgApiKey}`, Accept: 'application/json' }, body: '' });
+  let list; try { list = JSON.parse(res.body); } catch {}
+  if (res.status !== 200 || !Array.isArray(list)) { $('settingsMsg').textContent = `Couldn't load apps (HTTP ${res.status || 'error'}): ${(res.body || res.error || '').slice(0, 200)}`; return; }
+  for (const a of list) if (a.id) config.apps[a.id] = { name: a.name || config.apps[a.id]?.name || '', appApiKey: config.apps[a.id]?.appApiKey || '' };
+  renderSettings(); renderAppBar();
+  $('settingsMsg').textContent = `Loaded ${list.length} apps. App API keys still need to be added per app. Click Save to keep them.`;
+};
+$('syncSpec').onclick = async () => {
+  readSettingsForm(); await saveConfig();
+  const r = await fetch('/api/spec/sync', { method: 'POST' }).then((x) => x.json());
+  $('settingsMsg').textContent = r.ok ? `Spec updated from ${r.from}. Reloading…` : r.error;
+  if (r.ok) setTimeout(() => location.reload(), 700);
+};
+
+// ---------- boot ----------
+(async () => {
+  config = await loadConfig();
+  document.body.classList.add(LOCAL ? 'local' : 'web');
+  spec = await fetch(LOCAL ? '/api/spec' : 'openapi.json').then((r) => r.json());
+  config = normalizeConfig(config);
+  buildOps();
+  $('specInfo').textContent = `spec v${spec.info?.version} · ${ops.length} endpoints · ${LOCAL ? 'local server' : config.proxyUrl ? 'via proxy' : 'direct (no proxy)'}`;
+  renderAppBar();
+  renderList();
+  const fromHash = decodeURIComponent(location.hash.slice(1));
+  const o = ops.find((x) => x.id === fromHash);
+  if (o) select(o);
+  if (!config.activeAppId) $('appInput').focus();
+})();
+</script>
+</body>
+</html>

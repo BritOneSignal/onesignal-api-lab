@@ -1,0 +1,7 @@
+name = "onesignal-api-lab-proxy"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Sites allowed to use this proxy (comma-separated). Add your GitHub Pages origin.
+ALLOWED_ORIGINS = "https://britonesignal.github.io,http://localhost:4321"

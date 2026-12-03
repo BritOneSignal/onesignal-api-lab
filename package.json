@@ -1,0 +1,10 @@
+{
+  "name": "onesignal-api-lab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local playground for every OneSignal REST API endpoint, built from the docs openapi.json",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": { "node": ">=18" }
+}
