@@ -79,6 +79,7 @@ async function proxy(req, res) {
       status: r.status,
       statusText: r.statusText,
       headers: respHeaders,
+      setCookies: r.headers.getSetCookie ? r.headers.getSetCookie() : [],
       body: text,
       ms: Date.now() - started,
     });

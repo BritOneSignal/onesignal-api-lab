@@ -52,7 +52,7 @@ export default {
       });
       const respHeaders = {};
       r.headers.forEach((v, k) => (respHeaders[k] = v));
-      return json({ status: r.status, statusText: r.statusText, headers: respHeaders, body: await r.text(), ms: Date.now() - started }, 200, h);
+      return json({ status: r.status, statusText: r.statusText, headers: respHeaders, setCookies: r.headers.getSetCookie ? r.headers.getSetCookie() : [], body: await r.text(), ms: Date.now() - started }, 200, h);
     } catch (e) {
       return json({ error: String(e.message || e), ms: Date.now() - started }, 502, h);
     }

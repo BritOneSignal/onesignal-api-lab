@@ -303,7 +303,19 @@ function select(o, restore) {
       <select id="authSel" style="width:auto">
         <option value="app">App API key</option><option value="org">Organization API key</option><option value="none">No auth</option>
       </select>
-      <span class="hint">Spec expects: <b>${auth === 'org' ? 'Organization API key' : auth === 'app' ? 'App API key' : 'none'}</b>. Sent as <code>Authorization: Key …</code></span>
+      <select id="schemeSel" style="width:auto" title="Authorization scheme">
+        <option value="Key">Authorization: Key … (current keys)</option>
+        <option value="Basic">Authorization: Basic … (legacy REST API key)</option>
+      </select>
+      <span class="hint">Spec expects: <b>${auth === 'org' ? 'Organization API key' : auth === 'app' ? 'App API key' : 'none'}</b>.</span>
+    </div>
+    <h3>Host</h3>
+    <div class="row">
+      <select id="hostSel" style="width:auto">
+        <option value="current">${esc(config.baseUrl)} (current)</option>
+        <option value="legacy">https://onesignal.com/api/v1 (legacy)</option>
+      </select>
+      <span class="hint">Legacy integrations call <code>onesignal.com/api/v1/...</code>, usually with <code>Basic</code> auth and a legacy REST API key.</span>
     </div>
 
     ${visible.length ? `<h3>Parameters</h3><table class="params">${visible.map((p, i) => `
@@ -334,6 +346,9 @@ function select(o, restore) {
     <div id="resp"></div>`;
 
   $('authSel').value = restore?.auth || auth;
+  $('schemeSel').value = restore?.scheme || 'Key';
+  $('hostSel').value = restore?.host || 'current';
+  $('schemeSel').onchange = $('hostSel').onchange = $('authSel').onchange = updateUrl;
   if (restore) {
     document.querySelectorAll('[data-p]').forEach((el) => { if (restore.params[el.dataset.p] !== undefined) el.value = restore.params[el.dataset.p]; });
     if ($('body') && restore.body !== undefined) $('body').value = restore.body;
@@ -368,12 +383,15 @@ function buildRequest() {
   });
   const auth = $('authSel').value;
   const key = auth === 'app' ? prof().appApiKey : auth === 'org' ? prof().orgApiKey : '';
-  if (auth !== 'none') headers['Authorization'] = `Key ${key || ''}`;
+  const scheme = $('schemeSel').value;
+  const host = $('hostSel').value;
+  if (auth !== 'none') headers['Authorization'] = `${scheme} ${key || ''}`;
+  const baseUrl = host === 'legacy' ? 'https://onesignal.com/api/v1' : config.baseUrl.replace(/\/$/, '');
   const body = $('body')?.value ?? '';
   if (body.trim()) headers['Content-Type'] = 'application/json';
   if (!headers['Accept']) headers['Accept'] = 'application/json';
   const qs = query.toString();
-  return { method: o.method, url: config.baseUrl.replace(/\/$/, '') + path + (qs ? '?' + qs : ''), headers, body: body.trim() ? body : '', vals, auth, missingKey: auth !== 'none' && !key };
+  return { method: o.method, url: baseUrl + path + (qs ? '?' + qs : ''), headers, body: body.trim() ? body : '', vals, auth, scheme, host, missingKey: auth !== 'none' && !key };
 }
 
 function updateUrl() { $('urlPreview').textContent = buildRequest().url; }
@@ -381,7 +399,7 @@ function updateUrl() { $('urlPreview').textContent = buildRequest().url; }
 function toCurl(r, mask = true) {
   const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
   const parts = [`curl -X ${r.method} ${q(r.url)}`];
-  for (const [k, v] of Object.entries(r.headers)) parts.push(`-H ${q(`${k}: ${mask && k === 'Authorization' ? 'Key ••••' : v}`)}`);
+  for (const [k, v] of Object.entries(r.headers)) parts.push(`-H ${q(`${k}: ${mask && k === 'Authorization' ? String(v).split(' ')[0] + ' ••••' : v}`)}`);
   if (r.body) parts.push(`-d ${q(r.body)}`);
   return parts.join(' \\\n  ');
 }
@@ -406,6 +424,24 @@ async function sendRequest() {
   } finally { $('sendBtn').disabled = false; }
 }
 
+// Set-Cookie values, one per cookie. Only the local server and the proxy can read them;
+// browsers hide Set-Cookie from page scripts.
+function cookieBlock(res) {
+  if (!res.setCookies) return `<div class="hint" style="margin-top:8px">Set-Cookie headers aren't visible in direct mode (browsers hide them). Use the proxy or the local server to see cookies.</div>`;
+  if (!res.setCookies.length) return `<div class="hint" style="margin-top:8px">No Set-Cookie headers on this response.</div>`;
+  return `<h3>Set-Cookie (${res.setCookies.length})</h3>` + res.setCookies.map((c) => {
+    const name = c.split('=')[0];
+    const ma = /;\s*max-age=([^;]*)/i.exec(c)?.[1]?.trim();
+    const bad = ma !== undefined && !/^-?\d+$/.test(ma);
+    return `<div class="${bad ? 'warn' : 'card'}" style="margin-top:6px"><b class="mono">${esc(name)}</b>${ma !== undefined ? ` <span class="hint">Max-Age=${esc(ma)}</span>` : ''}${bad ? ` <b>· Max-Age is not a whole number</b> <span class="hint">(strict cookie parsers, like Apache HttpClient, reject this)</span>` : ''}<pre style="margin-top:6px">${esc(c)}</pre></div>`;
+  }).join('');
+}
+function headerLines(res) {
+  const lines = Object.entries(res.headers).filter(([k]) => !(res.setCookies && k === 'set-cookie')).map(([k, v]) => `${k}: ${v}`);
+  for (const c of res.setCookies || []) lines.push(`set-cookie: ${c}`);
+  return lines.sort().join('\n');
+}
+
 function showResponse(res) {
   if (res.error) { $('resp').innerHTML = `<h3>Response</h3><div class="card"><span class="status s0">Request failed</span> <span class="hint">${esc(res.error)}</span></div>`; return; }
   let pretty = res.body;
@@ -415,7 +451,8 @@ function showResponse(res) {
       <span class="hint">${res.ms} ms · ${res.body.length.toLocaleString()} bytes</span>
       <button class="small" id="copyResp">Copy body</button></div>
     <pre>${esc(pretty || '(empty body)')}</pre>
-    <details><summary>Response headers</summary><pre>${esc(Object.entries(res.headers).map(([k, v]) => `${k}: ${v}`).join('\n'))}</pre></details>
+    ${cookieBlock(res)}
+    <details><summary>Response headers</summary><pre>${esc(headerLines(res))}</pre></details>
     <details><summary>Request sent (key hidden)</summary><pre>${esc(toCurl(buildRequest(), true))}</pre></details>`;
   $('copyResp').onclick = () => navigator.clipboard.writeText(pretty);
 }
@@ -425,7 +462,7 @@ const HKEY = 'osapilab.history';
 const getHist = () => JSON.parse(localStorage.getItem(HKEY) || '[]');
 function saveHistory(r, res) {
   const h = getHist();
-  h.unshift({ at: new Date().toISOString(), id: current.id, profile: appLabel(), app: config.activeAppId, url: r.url, status: res.status || 0, params: r.vals, body: r.body, auth: r.auth });
+  h.unshift({ at: new Date().toISOString(), id: current.id, profile: appLabel(), app: config.activeAppId, scheme: r.scheme, host: r.host, url: r.url, status: res.status || 0, params: r.vals, body: r.body, auth: r.auth });
   localStorage.setItem(HKEY, JSON.stringify(h.slice(0, 100)));
 }
 $('historyBtn').onclick = () => {
