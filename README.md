@@ -67,8 +67,10 @@ You only do this once. Cloudflare's free plan covers it.
    ```
 
    The deploy prints a URL like `https://onesignal-api-lab-proxy.<your-subdomain>.workers.dev`.
-3. On the website, open **Keys & settings**, paste that URL into **Proxy URL**, and click Save.
-   The header should now say "via proxy".
+3. Put that URL in `DEFAULT_PROXY` near the bottom of `index.html` and push, or paste it into
+   **Keys & settings → Proxy URL** on the site. The header should say "via proxy".
+
+The live site already uses `https://onesignal-api-lab-proxy.brit-3cf.workers.dev`.
 
 `worker/wrangler.toml` lists which sites may use the proxy (`ALLOWED_ORIGINS`). If the site's
 address changes, update it there and run `npx wrangler deploy` again.

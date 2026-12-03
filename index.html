@@ -505,7 +505,8 @@ function readSettingsForm() {
 // LOCAL = running under server.js (npm start). Otherwise it's the static site (GitHub Pages).
 let LOCAL = false;
 const CKEY = 'osapilab.config';
-const DEFAULT_CONFIG = { apps: {}, activeAppId: '', orgApiKey: '', organizationId: '', baseUrl: 'https://api.onesignal.com', proxyUrl: '' };
+const DEFAULT_PROXY = 'https://onesignal-api-lab-proxy.brit-3cf.workers.dev';
+const DEFAULT_CONFIG = { apps: {}, activeAppId: '', orgApiKey: '', organizationId: '', baseUrl: 'https://api.onesignal.com', proxyUrl: DEFAULT_PROXY };
 async function saveConfig() {
   if (LOCAL) await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(config) });
   else localStorage.setItem(CKEY, JSON.stringify(config));
@@ -516,7 +517,9 @@ async function loadConfig() {
     if (r.ok && (r.headers.get('content-type') || '').includes('json')) { LOCAL = true; return r.json(); }
   } catch {}
   LOCAL = false;
-  return { ...DEFAULT_CONFIG, ...JSON.parse(localStorage.getItem(CKEY) || '{}') };
+  const c = { ...DEFAULT_CONFIG, ...JSON.parse(localStorage.getItem(CKEY) || '{}') };
+  c.proxyUrl ||= DEFAULT_PROXY;
+  return c;
 }
 // Sends a request and returns { status, statusText, headers, body, ms } or { error }.
 async function apiSend(r) {
